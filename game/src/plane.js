@@ -59,6 +59,8 @@ export function stepPlane(p, input, dt) {
   p.y = Math.min(p.y, 780);
 
   const ground = groundAt(p.x, p.z);
+  // Ground effect cushions the last metres over the strip.
+  if (p.y - ground < 26 && p.vy < 0) p.vy *= Math.max(0.55, 1 - dt * 2.2);
   if (p.y <= ground + 3) {
     const onStrip = Math.abs(p.x - RUNWAY.x) < RUNWAY.width
       && p.z > RUNWAY.z - RUNWAY.length / 2 && p.z < RUNWAY.z + RUNWAY.length / 2;

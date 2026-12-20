@@ -1,7 +1,7 @@
 // Lantern Coast: one island, a harbour town, a lighthouse and a grass strip.
 // World units are metres. x runs east, z runs north, y is up.
 
-export const RUNWAY = { x: 0, z: -420, heading: 0, length: 520, width: 46 };
+export const RUNWAY = { x: 0, z: -420, heading: 0, length: 700, width: 52 };
 export const LIGHTHOUSE = { x: 640, z: 980 };
 
 // The courier route: eight lantern rings over the coast, then home to land.
