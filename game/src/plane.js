@@ -63,7 +63,7 @@ export function stepPlane(p, input, dt) {
     const onStrip = Math.abs(p.x - RUNWAY.x) < RUNWAY.width
       && p.z > RUNWAY.z - RUNWAY.length / 2 && p.z < RUNWAY.z + RUNWAY.length / 2;
     const headingOk = Math.abs(Math.sin(p.heading)) < 0.34;
-    if (onStrip && headingOk && p.vy > -7.5 && p.speed < 62 && Math.abs(p.roll) < 0.5) {
+    if (onStrip && headingOk && p.vy > -10.5 && p.speed < 68 && Math.abs(p.roll) < 0.55) {
       p.landed = true;
       p.y = ground + 3;
       p.pitch = 0; p.roll = 0;

@@ -12,10 +12,11 @@ export function makeCamera(p) {
   const fl = Math.hypot(fx, fy, fz);
   const f = [fx / fl, fy / fl, fz / fl];
   const r = [Math.cos(p.heading), 0, -Math.sin(p.heading)];
+  // Camera up: forward cross right, so the ground stays below the sky.
   const u = [
-    r[1] * f[2] - r[2] * f[1],
-    r[2] * f[0] - r[0] * f[2],
-    r[0] * f[1] - r[1] * f[0],
+    f[1] * r[2] - f[2] * r[1],
+    f[2] * r[0] - f[0] * r[2],
+    f[0] * r[1] - f[1] * r[0],
   ];
   const back = p.airborne ? 40 : 46;
   const cam = [p.x - fx * back, p.y + 13 - fy * back, p.z - fz * back];
@@ -41,13 +42,15 @@ function poly(ctx, pts, fill) {
   ctx.fill();
 }
 
-function terrainColour(h, slope) {
-  if (h < 2) return '#c9a86a';
-  if (h < 26) return slope > 0.5 ? '#7d8f4e' : '#8fa653';
-  if (h < 80) return slope > 0.55 ? '#6d7f45' : '#7c9150';
-  if (h < 150) return slope > 0.6 ? '#7a6a52' : '#687c46';
-  if (h < 215) return '#8a7358';
-  return '#a68d72';
+function terrainColour(h, slope, x, z) {
+  // Checker-hash tint breaks the mesh into fields and scrub patches.
+  const tint = ((Math.floor(x / 95) * 73856093) ^ (Math.floor(z / 95) * 19349663)) % 5;
+  if (h < 2) return tint > 2 ? '#c9a86a' : '#bfa05f';
+  if (h < 26) return slope > 0.5 ? '#7d8f4e' : ['#8fa653', '#87a04f', '#97ad58', '#7f9a4c', '#8fa653'][tint];
+  if (h < 80) return slope > 0.55 ? '#6d7f45' : ['#7c9150', '#74904c', '#829a55', '#6f8748', '#7c9150'][tint];
+  if (h < 150) return slope > 0.6 ? '#7a6a52' : ['#687c46', '#617544', '#70824a', '#5d7040', '#687c46'][tint];
+  if (h < 215) return tint > 2 ? '#8a7358' : '#7d6850';
+  return tint > 2 ? '#a68d72' : '#998065';
 }
 
 function drawSky(ctx, p) {
@@ -73,11 +76,24 @@ function drawSky(ctx, p) {
 }
 
 function drawSea(ctx, c, p) {
-  const R = 5200;
-  poly(ctx, [
-    project(c, p.x - R, 0, p.z - R), project(c, p.x + R, 0, p.z - R),
-    project(c, p.x + R, 0, p.z + R), project(c, p.x - R, 0, p.z + R),
-  ], '#2e5d7d');
+  // Sea fills from the horizon down; the island mesh draws over it.
+  const horizon = H / 2 + Math.sin(p.pitch) * 300 + (p.y - 160) * 0.12;
+  const g = ctx.createLinearGradient(0, horizon, 0, H);
+  g.addColorStop(0, '#7d7fa8');
+  g.addColorStop(0.25, '#46688c');
+  g.addColorStop(1, '#274b6e');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, Math.max(0, horizon), W, H);
+  // Sunset glitter path on the water.
+  ctx.fillStyle = 'rgba(255,180,110,0.20)';
+  const gx = W / 2 - Math.sin(p.heading - 0.7) * 520;
+  ctx.beginPath();
+  ctx.moveTo(gx - 26, horizon);
+  ctx.lineTo(gx + 26, horizon);
+  ctx.lineTo(gx + 150, H);
+  ctx.lineTo(gx - 150, H);
+  ctx.closePath();
+  ctx.fill();
 }
 
 function drawTerrain(ctx, c, p) {
@@ -94,7 +110,7 @@ function drawTerrain(ctx, c, p) {
       const mid = project(c, x + step / 2, (h00 + h11) / 2, z + step / 2);
       if (!mid || mid.z > 3400) continue;
       const slope = Math.max(Math.abs(h10 - h00), Math.abs(h01 - h00)) / step;
-      quads.push({ x, z, h00, h10, h11, h01, d: mid.z, fill: terrainColour((h00 + h11) / 2, slope) });
+      quads.push({ x, z, h00, h10, h11, h01, d: mid.z, fill: terrainColour((h00 + h11) / 2, slope, x, z) });
     }
   }
   quads.sort((a, b) => b.d - a.d);
@@ -215,9 +231,9 @@ function drawProps(ctx, c, props, t) {
   // Clouds as soft billboards.
   for (const cl of props.clouds) {
     const q = project(c, cl.x, cl.y, cl.z);
-    if (!q || q.z > 4200) continue;
-    const s = q.s * cl.s;
-    ctx.fillStyle = 'rgba(255,226,205,0.5)';
+    if (!q || q.z > 4200 || q.z < 500) continue;
+    const s = Math.min(240, q.s * cl.s);
+    ctx.fillStyle = 'rgba(255,226,205,0.42)';
     for (const [ox, oy, rr] of [[0, 0, 0.5], [-0.45, 0.08, 0.36], [0.45, 0.06, 0.4], [0.1, -0.14, 0.34]]) {
       ctx.beginPath();
       ctx.ellipse(q.x + ox * s, q.y + oy * s, rr * s, rr * s * 0.42, 0, 0, 6.29);
@@ -346,7 +362,8 @@ function drawHud(ctx, p, state) {
   for (let d = -60; d <= 60; d += 15) {
     const deg = ((Math.round(hdg / 15) * 15 + d) % 360 + 360) % 360;
     const x = W / 2 + (deg - hdg + ((deg - hdg + 540) % 360) - 180 + (hdg - deg)) * 0 + d * 4.2 - ((hdg % 15) * 4.2);
-    const label = deg === 0 ? 'N' : deg === 90 ? 'E' : deg === 180 ? 'S' : deg === 270 ? 'W' : String(deg / 10);
+    const label = deg === 0 ? 'N' : deg === 90 ? 'E' : deg === 180 ? 'S' : deg === 270 ? 'W'
+      : String(Math.floor(deg / 10)).padStart(2, '0');
     ctx.fillStyle = deg % 90 === 0 ? '#ffd166' : 'rgba(255,233,196,0.8)';
     ctx.font = deg % 90 === 0 ? 'bold 19px Georgia, serif' : '14px Georgia, serif';
     if (x > W / 2 - 250 && x < W / 2 + 250) ctx.fillText(label, x, 43);

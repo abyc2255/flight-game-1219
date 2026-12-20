@@ -187,7 +187,9 @@ function drawEnd(won) {
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  update(dt);
+  // Screenshot scenes hold their pose so the dossier shows the intended frame.
+  if (!shot || screen === 'title') update(dt);
+  else titleT += dt;
   if (screen === 'title') drawTitle();
   else if (screen === 'flying') drawScene(ctx, plane, state, props, titleT);
   else drawEnd(screen === 'won');

@@ -30,6 +30,7 @@ export function terrainHeight(x, z) {
   h += ridge(x, z, -900, 300, 620, 700, 95);
   h += ridge(x, z, 950, 250, 700, 650, 80);
   h += 9 * Math.sin(x * 0.004 + z * 0.0026) + 6 * Math.sin(z * 0.006 - x * 0.0018);
+  h = -10 + (h + 14) * 0.58;
   // Flatten the airfield shelf around the strip so landing is fair.
   const dStrip = Math.hypot(x - RUNWAY.x, (z - RUNWAY.z) * 0.55);
   const shelf = Math.max(0, 1 - dStrip / 520);
@@ -73,7 +74,7 @@ export function scatterProps() {
     boats.push({ x: -1400 + rand() * 2800, z: -500 + rand() * 2900, a: rand() * 6.28, s: 0.8 + rand() });
   }
   for (let i = 0; i < 60; i++) {
-    clouds.push({ x: -2200 + rand() * 4400, y: 330 + rand() * 260, z: -900 + rand() * 4200, s: 90 + rand() * 190 });
+    clouds.push({ x: -2200 + rand() * 4400, y: 460 + rand() * 280, z: -900 + rand() * 4200, s: 80 + rand() * 150 });
   }
   return { trees, houses, boats, clouds };
 }
